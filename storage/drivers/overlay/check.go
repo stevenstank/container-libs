@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/sirupsen/logrus"
@@ -21,12 +22,34 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// Prefixes of the temporary directories that the feature checks create in the
+// driver home with os.MkdirTemp. They are not layers.
+const (
+	opaqueCheckDirPrefix   = "opaque-bug-check"
+	metacopyCheckDirPrefix = "metacopy-check"
+	volatileCheckDirPrefix = "volatile-check"
+	compatCheckDirPrefix   = "compat"
+)
+
+// isCheckDir reports whether name is a directory that a feature check created
+// with os.MkdirTemp: one of the prefixes above followed by the random number
+// that os.MkdirTemp appends.
+func isCheckDir(name string) bool {
+	for _, prefix := range []string{opaqueCheckDirPrefix, metacopyCheckDirPrefix, volatileCheckDirPrefix, compatCheckDirPrefix} {
+		suffix, ok := strings.CutPrefix(name, prefix)
+		if ok && suffix != "" && strings.Trim(suffix, "0123456789") == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // doesSupportNativeDiff checks whether the filesystem has a bug
 // which copies up the opaque flag when copying up an opaque
 // directory or the kernel enable CONFIG_OVERLAY_FS_REDIRECT_DIR.
 // When these exist naive diff should be used.
 func doesSupportNativeDiff(d, mountOpts string) error {
-	td, err := os.MkdirTemp(d, "opaque-bug-check")
+	td, err := os.MkdirTemp(d, opaqueCheckDirPrefix)
 	if err != nil {
 		return err
 	}
@@ -120,7 +143,7 @@ func doesSupportNativeDiff(d, mountOpts string) error {
 // copying up a file from a lower layer unless/until its contents are being
 // modified
 func doesMetacopy(d, mountOpts string) (bool, error) {
-	td, err := os.MkdirTemp(d, "metacopy-check")
+	td, err := os.MkdirTemp(d, metacopyCheckDirPrefix)
 	if err != nil {
 		return false, err
 	}
@@ -190,7 +213,7 @@ func doesMetacopy(d, mountOpts string) (bool, error) {
 
 // doesVolatile checks if the filesystem supports the "volatile" mount option
 func doesVolatile(d string) (bool, error) {
-	td, err := os.MkdirTemp(d, "volatile-check")
+	td, err := os.MkdirTemp(d, volatileCheckDirPrefix)
 	if err != nil {
 		return false, err
 	}
@@ -231,7 +254,7 @@ func doesVolatile(d string) (bool, error) {
 // supportsIdmappedLowerLayers checks if the kernel supports mounting overlay on top of
 // a idmapped lower layer.
 func supportsIdmappedLowerLayers(home string) (bool, error) {
-	layerDir, err := os.MkdirTemp(home, "compat")
+	layerDir, err := os.MkdirTemp(home, compatCheckDirPrefix)
 	if err != nil {
 		return false, err
 	}
@@ -291,7 +314,7 @@ func supportsIdmappedLowerLayers(home string) (bool, error) {
 // supportsDataOnlyLayers checks if the kernel supports mounting a overlay file system
 // that uses data-only layers.
 func supportsDataOnlyLayers(home string) (bool, error) {
-	layerDir, err := os.MkdirTemp(home, "compat")
+	layerDir, err := os.MkdirTemp(home, compatCheckDirPrefix)
 	if err != nil {
 		return false, err
 	}

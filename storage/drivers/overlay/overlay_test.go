@@ -367,3 +367,15 @@ func Test_parseOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestListLayersSkipsCheckDirs(t *testing.T) {
+	d := &Driver{home: t.TempDir()}
+	layers := []string{"0123456789abcdef", "compat", "metacopy-check", "metacopy-checkx1", "compat-layer"}
+	checkDirs := []string{"opaque-bug-check123", "metacopy-check3578291355", "volatile-check42", "compat7"}
+	for _, name := range append(layers, checkDirs...) {
+		require.NoError(t, os.Mkdir(filepath.Join(d.home, name), 0o700))
+	}
+	listed, err := d.ListLayers()
+	require.NoError(t, err)
+	assert.ElementsMatch(t, layers, listed)
+}

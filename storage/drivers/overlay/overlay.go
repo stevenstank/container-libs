@@ -736,7 +736,7 @@ func supportsOverlay(home string, rootIDPair idtools.IDPair) (supportsDType bool
 		logLevel = logrus.DebugLevel
 	}
 
-	layerDir, err := os.MkdirTemp(home, "compat")
+	layerDir, err := os.MkdirTemp(home, compatCheckDirPrefix)
 	if err != nil {
 		patherr, ok := err.(*os.PathError)
 		if ok && patherr.Err == syscall.ENOSPC {
@@ -2026,6 +2026,10 @@ func (d *Driver) ListLayers() ([]string, error) {
 		default:
 			// Does it look like a datadir directory?
 			if !entry.IsDir() {
+				continue
+			}
+			// A feature check, maybe in another process, is using it.
+			if isCheckDir(id) {
 				continue
 			}
 			layers = append(layers, id)
